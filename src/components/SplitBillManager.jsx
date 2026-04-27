@@ -6,6 +6,14 @@ import { PlusCircle, FileText, ChevronRight } from 'lucide-react';
 import { formatIDR } from '../utils';
 import { API_BASE } from '../config';
 
+const getHeaders = () => {
+  const token = localStorage.getItem('finetrack_token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+  };
+};
+
 export function SplitBillManager() {
   const [view, setView] = useState(() => localStorage.getItem('finetrack_split_view') || 'list');
   const [sessions, setSessions] = useState([]);
@@ -32,7 +40,7 @@ export function SplitBillManager() {
 
   const fetchSessions = async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/split-sessions`);
+      const res = await fetch(`${API_BASE}/api/split-sessions`, { headers: getHeaders() });
       const data = await res.json();
       setSessions(data);
     } catch (e) { console.error('Failed to fetch sessions', e); }
@@ -52,7 +60,7 @@ export function SplitBillManager() {
     try {
       await fetch(`${API_BASE}/api/split-sessions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getHeaders(),
         body: JSON.stringify(sessionData)
       });
       fetchSessions();

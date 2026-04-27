@@ -2,6 +2,14 @@ import { useState, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { API_BASE } from '../config';
 
+const getHeaders = () => {
+  const token = localStorage.getItem('finetrack_token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+  };
+};
+
 const INITIAL_CATEGORIES = [
   'Food & Dining',
   'Transportation',
@@ -21,11 +29,12 @@ export function useTransactions() {
     // Fetch initial data from API
     async function loadData() {
       try {
+        const headers = getHeaders();
         const [catsRes, transRes, savRes, budgRes] = await Promise.all([
-          fetch(`${API_BASE}/api/categories`).then(r => r.json()),
-          fetch(`${API_BASE}/api/transactions`).then(r => r.json()),
-          fetch(`${API_BASE}/api/monthly-savings`).then(r => r.json()),
-          fetch(`${API_BASE}/api/category-budgets`).then(r => r.json())
+          fetch(`${API_BASE}/api/categories`, { headers }).then(r => r.json()),
+          fetch(`${API_BASE}/api/transactions`, { headers }).then(r => r.json()),
+          fetch(`${API_BASE}/api/monthly-savings`, { headers }).then(r => r.json()),
+          fetch(`${API_BASE}/api/category-budgets`, { headers }).then(r => r.json())
         ]);
         if (Array.isArray(catsRes) && catsRes.length > 0) setCategories(catsRes);
         if (Array.isArray(transRes)) setTransactions(transRes);
@@ -38,7 +47,8 @@ export function useTransactions() {
     loadData();
 
     // Listen for Server-Sent Events (e.g. from Telegram Bot insertion)
-    const sseStream = new EventSource(`${API_BASE}/api/events`);
+    const token = localStorage.getItem('finetrack_token');
+    const sseStream = new EventSource(`${API_BASE}/api/events?token=${token}`);
     sseStream.onmessage = (event) => {
       if (event.data === 'refresh') {
         console.log('Real-time update triggered! Reloading data...');
@@ -68,7 +78,7 @@ export function useTransactions() {
     try {
       await fetch(`${API_BASE}/api/transactions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getHeaders(),
         body: JSON.stringify(newTransaction)
       });
     } catch (e) {
@@ -79,7 +89,7 @@ export function useTransactions() {
   const deleteTransaction = async (id) => {
     setTransactions(prev => prev.filter(t => t.id !== id));
     try {
-      await fetch(`${API_BASE}/api/transactions/${id}`, { method: 'DELETE' });
+      await fetch(`${API_BASE}/api/transactions/${id}`, { method: 'DELETE', headers: getHeaders() });
     } catch (e) {
       console.error('Error deleting transaction', e);
     }
@@ -102,7 +112,7 @@ export function useTransactions() {
     try {
       await fetch(`${API_BASE}/api/category-budgets`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getHeaders(),
         body: JSON.stringify({ month, category, amount: parsedAmount })
       });
     } catch (e) { console.error('Error saving budget', e); }
@@ -115,7 +125,7 @@ export function useTransactions() {
     try {
       await fetch(`${API_BASE}/api/categories`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getHeaders(),
         body: JSON.stringify({ name: categoryName })
       });
     } catch (e) { console.error('Error adding category', e); }
@@ -136,7 +146,7 @@ export function useTransactions() {
     });
 
     try {
-      await fetch(`${API_BASE}/api/categories/${encodeURIComponent(categoryName)}`, { method: 'DELETE' });
+      await fetch(`${API_BASE}/api/categories/${encodeURIComponent(categoryName)}`, { method: 'DELETE', headers: getHeaders() });
     } catch (e) { console.error('Error deleting category', e); }
   };
 
@@ -146,7 +156,7 @@ export function useTransactions() {
     try {
       await fetch(`${API_BASE}/api/monthly-savings`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getHeaders(),
         body: JSON.stringify({ month, amount: parsedAmount })
       });
     } catch (e) { console.error('Error saving monthly savings', e); }

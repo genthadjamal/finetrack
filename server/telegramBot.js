@@ -1,5 +1,6 @@
 import TelegramBot from 'node-telegram-bot-api';
 import { v4 as uuidv4 } from 'uuid';
+import bcrypt from 'bcryptjs';
 
 export default function initTelegramBot(supabase, onDataAdded) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -9,24 +10,62 @@ export default function initTelegramBot(supabase, onDataAdded) {
     return;
   }
 
-  // Polling options
   const bot = new TelegramBot(token, { polling: true });
   console.log('🤖 Telegram Bot aktif dan mendengarkan pesan...');
 
   bot.on('message', async (msg) => {
     const chatId = msg.chat.id.toString();
     const text = msg.text || '';
-    const allowedChatId = process.env.TELEGRAM_CHAT_ID;
 
-    // Jika pengguna belum mensetting TELEGRAM_CHAT_ID di .env
-    if (!allowedChatId) {
-       bot.sendMessage(chatId, `Halo! 👋\n\nUntuk mengamankan bot ini, hanya Anda yang boleh mengaksesnya.\n\nSimpan ID berikut ini:\n\n\`${chatId}\`\n\nMasukkan ID di atas ke variabel TELEGRAM_CHAT_ID di dalam file server/.env lalu restart server Anda (ketik 'rs' di terminal atau restart npm run dev).`, { parse_mode: 'Markdown' });
-       return;
+    // Check if user is trying to login
+    if (text.startsWith('/login')) {
+      const parts = text.split(' ');
+      if (parts.length !== 3) {
+        bot.sendMessage(chatId, 'Gunakan format: `/login username password`', { parse_mode: 'Markdown' });
+        return;
+      }
+      
+      const username = parts[1];
+      const password = parts[2];
+      
+      try {
+        const { data: user, error } = await supabase.from('users').select('*').eq('username', username).maybeSingle();
+        if (error) throw error;
+        
+        if (!user) {
+          bot.sendMessage(chatId, '❌ Username tidak ditemukan.');
+          return;
+        }
+        
+        const validPassword = await bcrypt.compare(password, user.password_hash);
+        if (!validPassword) {
+          bot.sendMessage(chatId, '❌ Password salah.');
+          return;
+        }
+        
+        // Link Telegram Chat ID to this user
+        const { error: updateErr } = await supabase.from('users').update({ telegram_chat_id: chatId }).eq('id', user.id);
+        if (updateErr) throw updateErr;
+        
+        bot.sendMessage(chatId, '✅ Akun berhasil dihubungkan! Sekarang Anda bisa langsung mencatat pengeluaran. Ketik /help untuk panduan.');
+      } catch (err) {
+        console.error('Telegram Login Error:', err);
+        bot.sendMessage(chatId, '❌ Terjadi kesalahan pada server saat menghubungkan akun.');
+      }
+      return;
     }
 
-    // Identifikasi Kemanan: Tolak chat ID asing
-    if (chatId !== allowedChatId) {
-       bot.sendMessage(chatId, '⛔ System Alert: Akses Ditolak. Anda bukan pemilik sah pencatatan keuangan ini.');
+    // Identifikasi User berdasarkan Chat ID
+    let user_id = null;
+    try {
+      const { data: user } = await supabase.from('users').select('id').eq('telegram_chat_id', chatId).maybeSingle();
+      if (user) user_id = user.id;
+    } catch (e) {
+      console.error('Error fetching user for chat_id:', e);
+    }
+
+    if (!user_id) {
+       bot.sendMessage(chatId, '⛔ Akun Anda belum terhubung.\nKetik `/login <username> <password>` untuk menghubungkan akun FineTrack Anda ke bot ini.', { parse_mode: 'Markdown' });
        return;
     }
 
@@ -64,29 +103,27 @@ export default function initTelegramBot(supabase, onDataAdded) {
       const addedAmount = parseInt(savingMatch[1], 10);
 
       try {
-        // Dapatkan bulan saat ini dalam format YYYY-MM (lokal)
         const now = new Date();
         const localNow = new Date(now.getTime() - (now.getTimezoneOffset() * 60000));
-        const currentMonth = localNow.toISOString().slice(0, 7); // e.g. "2026-04"
+        const currentMonth = localNow.toISOString().slice(0, 7);
         const monthLabel = localNow.toLocaleString('id-ID', { month: 'long', year: 'numeric' });
 
-        // Baca nilai tabungan lama bulan ini
         const { data: savingRow } = await supabase
           .from('monthly_savings')
           .select('amount')
+          .eq('user_id', user_id)
           .eq('month', currentMonth)
           .maybeSingle();
+          
         const oldAmount = savingRow ? parseFloat(savingRow.amount) : 0;
         const newAmount = oldAmount + addedAmount;
 
-        // Upsert tabungan (akumulatif)
         const { error: upsertErr } = await supabase
           .from('monthly_savings')
-          .upsert({ month: currentMonth, amount: newAmount }, { onConflict: 'month' });
+          .upsert({ user_id: user_id, month: currentMonth, amount: newAmount }, { onConflict: 'user_id,month' });
         if (upsertErr) throw upsertErr;
 
-        // Broadcast ke frontend
-        if (onDataAdded) onDataAdded();
+        if (onDataAdded) onDataAdded(user_id);
 
         bot.sendMessage(
           chatId,
@@ -112,7 +149,6 @@ export default function initTelegramBot(supabase, onDataAdded) {
        const rawNote = match[1].trim();
        const amount = parseInt(match[2], 10);
 
-       // Auto Mapping Kategori
        let category = 'Other';
        const noteLower = rawNote.toLowerCase();
        
@@ -124,18 +160,16 @@ export default function initTelegramBot(supabase, onDataAdded) {
        try {
           const id = uuidv4();
           
-          // Timestamp saat ini (lokal) untuk date
           const dateObj = new Date();
           const today = new Date(dateObj.getTime() - (dateObj.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
           
           const { error: insertErr } = await supabase.from('transactions').insert({
-            id, amount, category, date: today,
+            id, user_id: user_id, amount, category, date: today,
             notes: rawNote, type: 'expense', created_at: dateObj
           });
           if (insertErr) throw insertErr;
           
-          // Broadcast to frontend
-          if (onDataAdded) onDataAdded();
+          if (onDataAdded) onDataAdded(user_id);
 
           bot.sendMessage(
             chatId, 
@@ -159,7 +193,6 @@ export default function initTelegramBot(supabase, onDataAdded) {
   });
   
   bot.on('polling_error', (error) => {
-    // Tangani error jaringan (misal internet mati) tanpa crash terminal
     console.error('Telegram Polling Error:', error.message);
   });
 }

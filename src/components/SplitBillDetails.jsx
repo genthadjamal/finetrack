@@ -2,6 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { formatIDR } from '../utils';
 import { API_BASE } from '../config';
 
+const getHeaders = () => {
+  const token = localStorage.getItem('finetrack_token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+  };
+};
+
 export function SplitBillDetails({ sessionId, onBack }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -12,7 +20,7 @@ export function SplitBillDetails({ sessionId, onBack }) {
 
   const fetchData = async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/split-sessions/${sessionId}`);
+      const res = await fetch(`${API_BASE}/api/split-sessions/${sessionId}`, { headers: getHeaders() });
       const json = await res.json();
       setData(json);
     } catch (e) {
