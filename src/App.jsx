@@ -11,6 +11,10 @@ import { format } from 'date-fns';
 import { LayoutDashboard, Target, Receipt, PiggyBank, Menu, X, LogOut } from 'lucide-react';
 
 function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(() => {
+    return localStorage.getItem('finetrack_auth') === 'true';
+  });
+
   const { 
     categories,
     addCategory,
@@ -22,12 +26,9 @@ function App() {
     updateMonthlySavings,
     categoryBudgets, 
     updateCategoryBudget 
-  } = useTransactions();
+  } = useTransactions(isAuthenticated);
 
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return localStorage.getItem('finetrack_auth') === 'true';
-  });
-  
+
   const [activeTab, setActiveTab] = useState(() => {
     return localStorage.getItem('finetrack_activeTab') || 'dashboard';
   }); // 'dashboard', 'budget', 'split-bill', 'savings'
@@ -46,6 +47,7 @@ function App() {
 
   const handleLogout = () => {
     localStorage.removeItem('finetrack_auth');
+    localStorage.removeItem('finetrack_token');
     setIsAuthenticated(false);
   };
 

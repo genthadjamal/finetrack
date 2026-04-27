@@ -19,13 +19,15 @@ const INITIAL_CATEGORIES = [
   'Other'
 ];
 
-export function useTransactions() {
+export function useTransactions(isAuthenticated = true) {
   const [categories, setCategories] = useState(INITIAL_CATEGORIES);
   const [transactions, setTransactions] = useState([]);
   const [monthlySavings, setMonthlySavings] = useState({}); // { 'YYYY-MM': amount }
   const [categoryBudgets, setCategoryBudgets] = useState({});
 
   useEffect(() => {
+    if (!isAuthenticated) return;
+
     // Fetch initial data from API
     async function loadData() {
       try {
@@ -59,7 +61,7 @@ export function useTransactions() {
     return () => {
       sseStream.close();
     };
-  }, []);
+  }, [isAuthenticated]);
 
   const addTransaction = async (transactionData) => {
     const newTransaction = {
