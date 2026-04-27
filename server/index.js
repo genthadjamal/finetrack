@@ -58,6 +58,18 @@ app.post('/api/settings', async (req, res) => {
   } catch (error) { handleError(res, error); }
 });
 
+// ── Auth / Login ───────────────────────────────────────────────────────────
+app.post('/api/login', (req, res) => {
+  const { pin } = req.body;
+  const correctPin = process.env.APP_PIN || '123456';
+  
+  if (pin === correctPin) {
+    res.json({ success: true, token: 'authenticated' });
+  } else {
+    res.status(401).json({ success: false, error: 'Invalid PIN' });
+  }
+});
+
 // ── Categories ─────────────────────────────────────────────────────────────
 app.get('/api/categories', async (req, res) => {
   try {

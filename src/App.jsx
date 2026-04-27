@@ -6,8 +6,9 @@ import { Dashboard } from './components/Dashboard';
 import { BudgetManager } from './components/BudgetManager';
 import { SplitBillManager } from './components/SplitBillManager';
 import { SavingsManager } from './components/SavingsManager';
+import { Login } from './components/Login';
 import { format } from 'date-fns';
-import { LayoutDashboard, Target, Receipt, PiggyBank, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Target, Receipt, PiggyBank, Menu, X, LogOut } from 'lucide-react';
 
 function App() {
   const { 
@@ -23,12 +24,34 @@ function App() {
     updateCategoryBudget 
   } = useTransactions();
 
-  const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard', 'budget', 'split-bill', 'savings'
+  const [isAuthenticated, setIsAuthenticated] = useState(() => {
+    return localStorage.getItem('finetrack_auth') === 'true';
+  });
+  
+  const [activeTab, setActiveTab] = useState(() => {
+    return localStorage.getItem('finetrack_activeTab') || 'dashboard';
+  }); // 'dashboard', 'budget', 'split-bill', 'savings'
+  
   const [selectedMonth, setSelectedMonth] = useState(format(new Date(), 'yyyy-MM'));
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Filter transactions
   const filteredTransactions = transactions.filter(t => t.date.startsWith(selectedMonth));
+
+  const handleTabChange = (tab) => {
+    setActiveTab(tab);
+    localStorage.setItem('finetrack_activeTab', tab);
+    setIsMobileMenuOpen(false);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('finetrack_auth');
+    setIsAuthenticated(false);
+  };
+
+  if (!isAuthenticated) {
+    return <Login onLoginSuccess={() => setIsAuthenticated(true)} />;
+  }
 
   return (
     <div className="container" style={{ paddingTop: '2rem', paddingBottom: '4rem' }}>
@@ -58,6 +81,14 @@ function App() {
               onChange={(e) => setSelectedMonth(e.target.value)}
               style={{ width: 'auto', background: '#fff' }}
             />
+            <button 
+              onClick={handleLogout}
+              className="btn btn-outline"
+              style={{ marginLeft: '12px', padding: '8px', color: 'var(--text-secondary)' }}
+              title="Logout"
+            >
+              <LogOut size={18} />
+            </button>
           </div>
         </div>
 
@@ -66,28 +97,28 @@ function App() {
           <button 
             className={`btn ${activeTab === 'dashboard' ? 'btn-primary' : ''}`}
             style={{ background: activeTab === 'dashboard' ? '' : 'transparent', color: activeTab === 'dashboard' ? '#fff' : 'var(--text-secondary)', boxShadow: activeTab === 'dashboard' ? '' : 'none' }}
-            onClick={() => { setActiveTab('dashboard'); setIsMobileMenuOpen(false); }}
+            onClick={() => handleTabChange('dashboard')}
           >
             <LayoutDashboard size={18} /> Dashboard
           </button>
           <button 
             className={`btn ${activeTab === 'savings' ? 'btn-primary' : ''}`}
             style={{ background: activeTab === 'savings' ? '' : 'transparent', color: activeTab === 'savings' ? '#fff' : 'var(--text-secondary)', boxShadow: activeTab === 'savings' ? '' : 'none' }}
-            onClick={() => { setActiveTab('savings'); setIsMobileMenuOpen(false); }}
+            onClick={() => handleTabChange('savings')}
           >
             <PiggyBank size={18} /> Savings
           </button>
           <button 
             className={`btn ${activeTab === 'budget' ? 'btn-primary' : ''}`}
             style={{ background: activeTab === 'budget' ? '' : 'transparent', color: activeTab === 'budget' ? '#fff' : 'var(--text-secondary)', boxShadow: activeTab === 'budget' ? '' : 'none' }}
-            onClick={() => { setActiveTab('budget'); setIsMobileMenuOpen(false); }}
+            onClick={() => handleTabChange('budget')}
           >
             <Target size={18} /> Budget Planning
           </button>
           <button 
             className={`btn ${activeTab === 'split-bill' ? 'btn-primary' : ''}`}
             style={{ background: activeTab === 'split-bill' ? '' : 'transparent', color: activeTab === 'split-bill' ? '#fff' : 'var(--text-secondary)', boxShadow: activeTab === 'split-bill' ? '' : 'none' }}
-            onClick={() => { setActiveTab('split-bill'); setIsMobileMenuOpen(false); }}
+            onClick={() => handleTabChange('split-bill')}
           >
             <Receipt size={18} /> Split Bill
           </button>

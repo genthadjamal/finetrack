@@ -7,10 +7,24 @@ import { formatIDR } from '../utils';
 import { API_BASE } from '../config';
 
 export function SplitBillManager() {
-  const [view, setView] = useState('list'); // 'list', 'scanner', 'calc', 'details'
+  const [view, setView] = useState(() => localStorage.getItem('finetrack_split_view') || 'list');
   const [sessions, setSessions] = useState([]);
-  const [currentItems, setCurrentItems] = useState([]);
-  const [selectedSessionId, setSelectedSessionId] = useState(null);
+  const [currentItems, setCurrentItems] = useState(() => {
+    const saved = localStorage.getItem('finetrack_split_items');
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [selectedSessionId, setSelectedSessionId] = useState(() => localStorage.getItem('finetrack_split_session_id') || null);
+
+  // Auto-save state to localStorage
+  useEffect(() => {
+    localStorage.setItem('finetrack_split_view', view);
+    localStorage.setItem('finetrack_split_items', JSON.stringify(currentItems));
+    if (selectedSessionId) {
+      localStorage.setItem('finetrack_split_session_id', selectedSessionId);
+    } else {
+      localStorage.removeItem('finetrack_split_session_id');
+    }
+  }, [view, currentItems, selectedSessionId]);
 
   useEffect(() => {
     fetchSessions();
@@ -43,6 +57,8 @@ export function SplitBillManager() {
       });
       fetchSessions();
       setView('list');
+      setCurrentItems([]);
+      localStorage.removeItem('finetrack_split_items');
     } catch (e) {
       console.error('Save failed', e);
       alert('Failed to save session to DB.');

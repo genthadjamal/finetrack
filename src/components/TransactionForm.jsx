@@ -1,12 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
 
 export function TransactionForm({ onAdd, categories = [] }) {
-  const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState('');
+  const [amount, setAmount] = useState(() => localStorage.getItem('finetrack_draft_amount') || '');
+  const [category, setCategory] = useState(() => localStorage.getItem('finetrack_draft_category') || '');
   const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(() => localStorage.getItem('finetrack_draft_notes') || '');
+
+  // Auto-save draft to localStorage
+  useEffect(() => {
+    localStorage.setItem('finetrack_draft_amount', amount);
+    localStorage.setItem('finetrack_draft_category', category);
+    localStorage.setItem('finetrack_draft_notes', notes);
+  }, [amount, category, notes]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -20,10 +27,13 @@ export function TransactionForm({ onAdd, categories = [] }) {
       type: 'expense'
     });
 
-    // Reset fields
+    // Reset fields and clear draft
     setAmount('');
     setCategory('');
     setNotes('');
+    localStorage.removeItem('finetrack_draft_amount');
+    localStorage.removeItem('finetrack_draft_category');
+    localStorage.removeItem('finetrack_draft_notes');
   };
 
   return (
